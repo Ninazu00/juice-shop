@@ -41,7 +41,7 @@ const FeedbackModelInit = (sequelize: Sequelize) => {
         set (comment: string) {
           let sanitizedComment: string
           if (utils.isChallengeEnabled(challenges.persistedXssFeedbackChallenge)) {
-            sanitizedComment = security.sanitizeHtml(comment)
+            sanitizedComment = security.sanitizeSecure(comment) //Mohamed was here, I changed it to use the sanitizeSecure which recurses till all malicious scripts are removed.
             challengeUtils.solveIf(challenges.persistedXssFeedbackChallenge, () => {
               return sanitizedComment?.includes('<iframe src="javascript:alert(`xss`)">') ?? false
             })

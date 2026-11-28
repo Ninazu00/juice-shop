@@ -61,7 +61,7 @@ const FeedbackModelInit = (sequelize) => {
             set(comment) {
                 let sanitizedComment;
                 if (utils.isChallengeEnabled(datacache_1.challenges.persistedXssFeedbackChallenge)) {
-                    sanitizedComment = security.sanitizeHtml(comment);
+                    sanitizedComment = security.sanitizeSecure(comment); //Mohamed was here, I changed it to use the sanitizeSecure which recurses till all html is removed.
                     challengeUtils.solveIf(datacache_1.challenges.persistedXssFeedbackChallenge, () => {
                         return sanitizedComment?.includes('<iframe src="javascript:alert(`xss`)">') ?? false;
                     });
