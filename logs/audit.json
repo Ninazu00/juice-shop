@@ -1,0 +1,16 @@
+{
+    "keepSettings": {
+        "type": 1,
+        "amount": 2
+    },
+    "auditFilename": "logs/audit.json",
+    "hashType": "md5",
+    "extension": "",
+    "files": [
+        {
+            "date": 1795864266985,
+            "name": "/home/kali/Desktop/juice-shop/logs/access.log.2026-11-28",
+            "hash": "069783c9f4efffff6077bff6fc12abbb"
+        }
+    ]
+}
