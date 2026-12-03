@@ -437,6 +437,44 @@ function configureApp (app: ReturnType<typeof express>, seq: typeof sequelize) {
   /* Captcha Bypass challenge verification */
   app.post('/api/Feedbacks', verify.captchaBypassChallenge())
   /* User registration challenge verifications before finale takes over */
+  
+  //Challenge1 Fix Maria
+  
+/* PATCH: Prevent mass assignment during user registration */
+app.post('/api/Users', (req: Request, res: Response, next: NextFunction) => {
+
+  // Validate the registration request body
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    res.status(400).json({ error: 'Invalid registration request' })
+    return
+  }
+
+  // Only these fields are allowed during registration
+  const allowedFields = [
+    'email',
+    'password',
+    'passwordRepeat',
+    'securityQuestion',
+    'securityAnswer'
+  ]
+
+  // Reject any unexpected field, including "role"
+  const invalidFields = Object.keys(req.body).filter(
+    field => !allowedFields.includes(field)
+  )
+
+  if (invalidFields.length > 0) {
+    res.status(400).json({
+      error: 'Unsupported registration fields'
+    })
+    return
+  }
+
+  // Continue with normal customer registration
+  next()
+})         
+
+  
   app.post('/api/Users', (req: Request, res: Response, next: NextFunction) => {
     if (req.body.email !== undefined && req.body.password !== undefined && req.body.passwordRepeat !== undefined) {
       if (req.body.email.length !== 0 && req.body.password.length !== 0) {
