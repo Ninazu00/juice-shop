@@ -59,12 +59,29 @@ function checkUploadSize ({ file }: Request, res: Response, next: NextFunction) 
   next()
 }
 
-function checkFileType ({ file }: Request, res: Response, next: NextFunction) {
-  const fileType = file?.originalname.substr(file.originalname.lastIndexOf('.') + 1).toLowerCase()
+function checkFileType (
+  { file }: Request,
+  res: Response,
+  next: NextFunction
+) {
+  if (!file) {
+    return res.status(400).json({
+      error: 'No file uploaded'
+    })
+  }
+
+  const fileType = path.extname(file.originalname)
+    .slice(1)
+    .toLowerCase()
+
   const allowedFileTypes = ['pdf', 'xml', 'zip', 'yml', 'yaml']
-  challengeUtils.solveIf(challenges.uploadTypeChallenge, () => {
-    return !fileType || !allowedFileTypes.includes(fileType)
-  })
+
+  if (!fileType || !allowedFileTypes.includes(fileType)) {
+    return res.status(415).json({
+      error: 'Unsupported file type'
+    })
+  }
+
   next()
 }
 
