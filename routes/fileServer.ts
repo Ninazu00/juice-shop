@@ -22,19 +22,40 @@ export function servePublicFiles () {
     }
   }
 
-  function verify (file: string, res: Response, next: NextFunction) {
-    if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
-
-      challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
-      verifySuccessfulPoisonNullByteExploit(file)
-
-      res.sendFile(path.resolve('ftp/', file))
-    } else {
-      res.status(403)
-      next(new Error('Only .md and .pdf files are allowed!'))
-    }
+function verify (
+  file: string,
+  res: Response,
+  next: NextFunction
+) {
+  if (
+    !file ||
+    file.includes('\0') ||
+    /%00/i.test(file) ||
+    /%2500/i.test(file)
+  ) {
+    return res.status(400).json({
+      error: 'Invalid filename'
+    })
   }
+
+  if (
+    !endsWithAllowlistedFileType(file) &&
+    file !== 'incident-support.kdbx'
+  ) {
+    return res.status(403).json({
+      error: 'Only .md and .pdf files are allowed!'
+    })
+  }
+
+  challengeUtils.solveIf(
+    challenges.directoryListingChallenge,
+    () => file.toLowerCase() === 'acquisitions.md'
+  )
+
+  verifySuccessfulPoisonNullByteExploit(file)
+
+  return res.sendFile(path.resolve('ftp/', file))
+}
 
   function verifySuccessfulPoisonNullByteExploit (file: string) {
     challengeUtils.solveIf(challenges.easterEggLevelOneChallenge, () => { return file.toLowerCase() === 'eastere.gg' })
