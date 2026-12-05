@@ -41,6 +41,72 @@ interface IAuthenticatedUsers {
 export const hash = (data: string) => crypto.createHash('md5').update(data).digest('hex')
 export const hmac = (data: string) => crypto.createHmac('sha256', 'pa4qacea4VK9t9nGv7yZtwmj').update(data).digest('hex')
 
+const TOTP_ENCRYPTION_PREFIX = 'enc:v1:'
+
+const getTotpEncryptionKey = (): Buffer => {
+  const key = process.env.TOTP_ENCRYPTION_KEY
+
+  if (!key || !/^[0-9a-fA-F]{64}$/.test(key)) {
+    throw new Error('TOTP_ENCRYPTION_KEY must be a 64-character hex string')
+  }
+
+  return Buffer.from(key, 'hex')
+}
+
+export const encryptTotpSecret = (secret: string): string => {
+  if (secret === '') return ''
+
+  if (secret.startsWith(TOTP_ENCRYPTION_PREFIX)) {
+    return secret
+  }
+
+  const iv = crypto.randomBytes(12)
+  const cipher = crypto.createCipheriv(
+    'aes-256-gcm',
+    getTotpEncryptionKey(),
+    iv
+  )
+
+  const encrypted = Buffer.concat([
+    cipher.update(secret, 'utf8'),
+    cipher.final()
+  ])
+
+  const tag = cipher.getAuthTag()
+
+  return `${TOTP_ENCRYPTION_PREFIX}${iv.toString('base64')}:${tag.toString('base64')}:${encrypted.toString('base64')}`
+}
+
+export const decryptTotpSecret = (stored: string): string => {
+  if (stored === '') return ''
+
+  if (!stored.startsWith(TOTP_ENCRYPTION_PREFIX)) {
+    return stored
+  }
+
+  const parts = stored.slice(TOTP_ENCRYPTION_PREFIX.length).split(':')
+
+  if (parts.length !== 3) {
+    throw new Error('Invalid encrypted TOTP secret')
+  }
+
+  const [iv, tag, encrypted] = parts
+
+  const decipher = crypto.createDecipheriv(
+    'aes-256-gcm',
+    getTotpEncryptionKey(),
+    Buffer.from(iv, 'base64')
+  )
+
+  decipher.setAuthTag(Buffer.from(tag, 'base64'))
+
+  return Buffer.concat([
+    decipher.update(Buffer.from(encrypted, 'base64')),
+    decipher.final()
+  ]).toString('utf8')
+}
+
+
 export const cutOffPoisonNullByte = (str: string) => {
   const nullByte = '%00'
   if (str.includes(nullByte)) {

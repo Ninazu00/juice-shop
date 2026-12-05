@@ -1,4 +1,4 @@
-/*
+\/*
  * Copyright (c) 2014-2026 Bjoern Kimminich & the OWASP Juice Shop contributors.
  * SPDX-License-Identifier: MIT
  */
@@ -28,13 +28,22 @@ export async function verify (req: Request, res: Response) {
       throw new Error('No such user found!')
     }
 
-    const isValid = verifySync({ secret: user.totpSecret, token: totpToken, epochTolerance: 30 }).valid
-
-    const plainUser = utils.queryResultToJson(user)
+    const decryptedSecret = security.decryptTotpSecret(user.totpSecret)
+    const isValid = verifySync({ secret: decryptedSecret, token: totpToken, epochTolerance: 30 }).valid
 
     if (!isValid) {
       return res.status(401).send()
     }
+    if (
+      user.totpSecret !== '' &&
+      !user.totpSecret.startsWith('enc:v1:')
+    ) {
+      user.totpSecret = security.encryptTotpSecret(decryptedSecret)
+      await user.save()
+    }
+
+    const plainUser = utils.queryResultToJson(user)
+
     challengeUtils.solveIf(challenges.twoFactorAuthUnsafeSecretStorageChallenge, () => { return user.email === 'wurstbrot@' + config.get<string>('application.domain') })
 
     const [basket] = await BasketModel.findOrCreate({ where: { UserId: userId } })
@@ -126,7 +135,7 @@ export async function setup (req: Request, res: Response) {
       throw new Error('No such user found!')
     }
 
-    userModel.totpSecret = secret
+    userModel.totpSecret = security.encryptTotpSecret(secret)
     await userModel.save()
     security.authenticatedUsers.updateFrom(req, utils.queryResultToJson(userModel))
 

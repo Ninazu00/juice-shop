@@ -6,10 +6,9 @@
 import { type Request, type Response, type NextFunction } from 'express'
 import { BasketItemModel } from '../models/basketitem'
 import { QuantityModel } from '../models/quantity'
-import * as challengeUtils from '../lib/challengeUtils'
+
 
 import * as utils from '../lib/utils'
-import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 
 interface RequestWithRawBody extends Request {
@@ -34,16 +33,25 @@ export function addBasketItem () {
     }
 
     const user = security.authenticatedUsers.from(req)
-    if (user && basketIds[0] && basketIds[0] !== 'undefined' && Number(user.bid) != Number(basketIds[0])) { // eslint-disable-line eqeqeq
-      res.status(401).send('{\'error\' : \'Invalid BasketId\'}')
-    } else {
+    const requestedBasketId = basketIds[0]
+    const parsedBasketId = Number(requestedBasketId)
+
+    if (
+       !user ||
+       basketIds.length !== 1 ||
+       !requestedBasketId ||
+       requestedBasketId === 'undefined' ||
+       !Number.isInteger(parsedBasketId) ||
+       parsedBasketId !== Number(user.bid)
+     ) {
+       return res.status(401).send('{\'error\' : \'Invalid BasketId\'}')
+      }
+
       const basketItem = {
         ProductId: productIds[productIds.length - 1],
-        BasketId: basketIds[basketIds.length - 1],
+        BasketId: parsedBasketId,
         quantity: quantities[quantities.length - 1]
-      }
-      challengeUtils.solveIf(challenges.basketManipulateChallenge, () => { return user && basketItem.BasketId && basketItem.BasketId !== 'undefined' && user.bid != basketItem.BasketId }) // eslint-disable-line eqeqeq
-
+     }
       const basketItemInstance = BasketItemModel.build(basketItem)
       try {
         const addedBasketItem = await basketItemInstance.save()
@@ -67,11 +75,19 @@ export function quantityCheckBeforeBasketItemUpdate () {
     try {
       const item = await BasketItemModel.findOne({ where: { id: req.params.id } })
       const user = security.authenticatedUsers.from(req)
-      challengeUtils.solveIf(challenges.basketManipulateChallenge, () => { return user && req.body.BasketId && user.bid != req.body.BasketId }) // eslint-disable-line eqeqeq
+
+      if (!user || !item || Number(item.BasketId) !== Number(user.bid)) {
+        return res.status(401).json({ error: 'Invalid BasketId' })
+      }
+
+      if (req.body.BasketId !== undefined) {
+      const requestedBasketId = Number(req.body.BasketId)
+
+      if (!Number.isInteger(requestedBasketId) || requestedBasketId !== Number(user.bid)) {
+      return res.status(401).json({ error: 'Invalid BasketId' })
+     }
+    }
       if (req.body.quantity) {
-        if (item == null) {
-          throw new Error('No such item found!')
-        }
         void quantityCheck(req, res, next, item.ProductId, req.body.quantity).catch((error: Error) => {
           next(error)
         })
